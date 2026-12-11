@@ -9,8 +9,8 @@
   html,body{margin:0;height:100%;overflow:hidden;background:#4a898e;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   body{font:500 13px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#fff}
   canvas{display:block}
-  #pal{position:fixed;left:max(12px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:7px}
-  #pal button{width:24px;height:24px;border-radius:7px;border:0;padding:0;box-shadow:0 1px 3px rgba(0,30,40,.35),inset 0 -2px 0 rgba(0,0,0,.12);transition:transform .18s cubic-bezier(.3,1.6,.5,1);cursor:pointer}
+  #pal{position:fixed;left:max(12px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:0}
+  #pal button{width:44px;height:44px;box-sizing:border-box;padding:10px;background-clip:content-box!important;border-radius:17px;border:0;box-shadow:none;transition:transform .18s cubic-bezier(.3,1.6,.5,1);cursor:pointer}
   #pal button.on{transform:scale(1.22);outline:2px solid #fff;outline-offset:1px}
   #tools{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px}
   #tools button{width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;display:grid;place-items:center;cursor:pointer;transition:transform .15s,background .2s}
