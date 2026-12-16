@@ -1,8 +1,9 @@
 # Handoff
 
-## Current build: Tidemill v4 (live since 2026-09-24 07:31 IST)
+## Current build: Tidemill v4 (live; last deploy 2026-12-16 14:09 IST)
 
-Live: https://aeiouvcode.github.io/tidemill/ - commit b7a40cd0 on main.
+Live: https://aeiouvcode.github.io/tidemill/ - commit 3a8a7cf on main. The 2026-09-24 build was b7a40cd0; the 2026-12-16
+deploy carried two files, app.js and index.html, and changed nothing else.
 v4 is the only main build. It replaced the earlier single-file index.html; that build is recoverable at commit 0c650137.
 
 Files:
@@ -24,12 +25,19 @@ v4 opens on a recreation of this town.
 
 ## Open gaps (next pass)
 
-- Foam ring still wider and whiter than the reference halo
+- Foam ring still wider and whiter than the reference halo. Now measured rather than judged: on the phone capture the foam
+  is a 22 px median band over five frames, covering 19.0-19.8% of the water in the crop. The reference has not been captured
+  yet - Townscaper is a Unity build that renders only its loader under a headless browser - so this is a number without a
+  comparison, not a closed gap.
 - Shadow side of the red reads maroon; the reference stays coral
 - No ambient occlusion
 - Missing grammar: arches or stilts under floating blocks, stairs, a pop animation on placement
-- The palette brushes the tower in the phone opening view
 - Not yet checked on a real phone
+- In landscape the hint line runs across the town's buildings (pre-existing; not caused by the 2026-12-16 deploy)
+
+Fixed on 2026-12-16: the palette no longer brushes the tower in the phone opening view (the town is framed clear of the
+strip's widest rendered edge, 9 px of air at 390 px wide), and the palette now fits a landscape phone - it was a fixed 660 px
+column that ran off both ends of a 375 px viewport with the selected swatch off screen.
 
 ## Save format
 
