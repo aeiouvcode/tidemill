@@ -160,6 +160,34 @@ function buildTown() {
   const joined = (c, k, i) => { const n = cells[c].nb[i]; if (!conn(c, k, i)) return false; const j = cells[n].nb.indexOf(c); return ridge.get(key(n, k)) === j % 2; };
   const isTower = (c, k) => k >= 4 && has(c, k - 1) && has(c, k - 2) && has(c, k - 3) && [0, 1, 2, 3].every(i => !has(cells[c].nb[i], k));
 
+  // NOTHING IS HELD UP BY NOTHING. The block map is a general structure and the renderer is a specific one: a shared link can
+  // carry a block at level k with an empty k-1, and until now that drew as a slab hanging over open water - measured on a
+  // hand-encoded town, and reachable only through a link, which is exactly how a town travels to someone else.
+  // Every block with nothing directly below now gets a support: a slim stone stilt from its underside down to the top of the
+  // first solid cell beneath it, or to the waterline when there is none. Nothing new to press and nothing to learn - a town the
+  // format can already hold simply looks built. The default town and any town built by tapping have no unsupported blocks, so
+  // this pass draws nothing there; tests/baseline-default-town.png is the guard against it over-firing.
+  let supportsDrawn = 0;
+  for (const [c, k] of list) {
+    if (k < 1 || has(c, k - 1)) continue;
+    let j = k - 1; while (j >= 0 && !has(c, j)) j--;
+    const top = base(k) + 0.02;                       // just inside the block's underside
+    const bot = j >= 0 ? base(j) + FH - 0.02 : 0.02;  // the top of the first solid below, or the waterline
+    if (top - bot < 0.05) continue;
+    const cl = cells[c], hw = 0.16;
+    const cx = cl.c[0], cz = cl.c[1];
+    const A = [cx - hw, bot, cz - hw], B = [cx + hw, bot, cz - hw], C = [cx + hw, bot, cz + hw], D = [cx - hw, bot, cz + hw];
+    const A2 = [cx - hw, top, cz - hw], B2 = [cx + hw, top, cz - hw], C2 = [cx + hw, top, cz + hw], D2 = [cx - hw, top, cz + hw];
+    ST.ctx = { c, k, t: 'support' };
+    const dk = shade(STONE, 0.42), md = shade(STONE, 0.72);
+    ST.quad(A, B, B2, A2, [dk, dk, md, md], null, [0, 0, -1]);   // south face
+    ST.quad(B, C, C2, B2, [dk, dk, md, md], null, [1, 0, 0]);    // east
+    ST.quad(C, D, D2, C2, [dk, dk, md, md], null, [0, 0, 1]);    // north
+    ST.quad(D, A, A2, D2, [dk, dk, md, md], null, [-1, 0, 0]);   // west
+    supportsDrawn++;
+  }
+  window.__supportsDrawn = supportsDrawn;
+
   for (const [c, k] of list) {
     const cl = cells[c], ci = colorOf(c, k);
     if (k === 0) {
