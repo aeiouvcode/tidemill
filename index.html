@@ -51,6 +51,10 @@
   #tools svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   #title{position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));letter-spacing:.18em;text-transform:uppercase;font-size:11px;opacity:.75;transition:opacity 1.2s}
   #hint{position:fixed;left:0;right:0;bottom:max(76px,calc(env(safe-area-inset-bottom) + 70px));text-align:center;opacity:.85;transition:opacity 1s;pointer-events:none;text-shadow:0 1px 6px rgba(0,40,50,.4)}
+  /* ON A SHORT SCREEN THE HINT DROPS TO THE EDGE, because at 76 px from the bottom it lands on the town. Measured at 844x390:
+     the line sat at y 297..314 across the full width and the town ran to y 339, so 197 x 17 px of buildings sat under the
+     text. In a short viewport the line goes to the bottom edge, below the town and clear of the tools at the right. */
+  @media (max-height:520px){#hint{bottom:max(6px,env(safe-area-inset-bottom));font-size:11px}}
   #toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-60px);background:rgba(255,255,255,.92);color:#2f6c73;padding:8px 14px;border-radius:16px;transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
   #toast.show{transform:translate(-50%,0)}
   .fade{opacity:0!important}
