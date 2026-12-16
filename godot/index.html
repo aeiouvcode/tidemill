@@ -118,7 +118,20 @@ html,body{background:#3d8082}
 #status-notice{font-family:'Iowan Old Style',Baskerville,Georgia,serif;color:#f4efe3;max-width:26em;line-height:1.6;padding:18px 0 0}
 </style>
 <style>/* idiom */#status-progress::-webkit-progress-value{background:repeating-linear-gradient(90deg,#fbf8f0 0 6px,rgba(251,248,240,.22) 6px 8px)}#status-progress::-moz-progress-bar{background:#fbf8f0}</style>
-<style>/* track character */#status-progress::-webkit-progress-bar{background:repeating-linear-gradient(90deg,rgba(244,239,227,.34) 0 6px,rgba(244,239,227,.10) 6px 8px);opacity:1}#status-progress::-moz-progress-bar{background:rgba(128,128,128,.25)}</style>
+<style>/* track character */#status-progress::-webkit-progress-bar{background:repeating-linear-gradient(90deg,rgba(244,239,227,.34) 0 3px,rgba(244,239,227,.10) 3px 5px);opacity:1}#status-progress::-moz-progress-bar{background:rgba(128,128,128,.25)}</style>
+<style>
+/* THE FILL MOVES IN STEPS SMALL ENOUGH TO SEE, AND IT SHIMMERS WHILE IT WORKS.
+   The engine reports real bytes - measured at 120 kbps: 1.81 MB of 38.18 MB at 6 s, 4.44 MB at 12 s - and the fill is driven by
+   that value, so nothing here invents a position. But the old idiom quantised the fill into 6 px blocks on a 132 px track, which
+   is about sixteen steps for the whole load: at 4.7% and then 12% the bar looked the same, and a bar that does not visibly
+   move reads as a frozen page. Three-pixel blocks double the number of visible steps, and the shimmer below travels across the
+   filled part on its own clock, saying "working" without claiming a fraction the page does not know. The width is still the
+   engine's value; only the grain and the texture change. */
+@keyframes ld-shimmer{0%{background-position:-24px 0}100%{background-position:24px 0}}
+#status-progress::-webkit-progress-value{background:repeating-linear-gradient(90deg,#fbf8f0 0 3px,rgba(251,248,240,.26) 3px 5px);background-size:5px 100%;animation:ld-shimmer 1.1s linear infinite}
+#status-progress::-moz-progress-bar{background:repeating-linear-gradient(90deg,#fbf8f0 0 3px,rgba(251,248,240,.26) 3px 5px);background-size:5px 100%;animation:ld-shimmer 1.1s linear infinite}
+@media (prefers-reduced-motion: reduce){#status-progress::-webkit-progress-value,#status-progress::-moz-progress-bar{animation:none}}
+</style>
 <style>/* honest state */#status-progress:indeterminate + #ld-word::after{content:" \00b7 waiting on the engine"}</style>
 </head>
 	<body>
