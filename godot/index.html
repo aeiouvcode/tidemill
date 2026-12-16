@@ -96,7 +96,31 @@ body {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 <meta name="theme-color" content="#3d8082"><style>body{background:#3d8082}#status{background:#3d8082!important}</style>
-	</head>
+	
+<style>
+/* Loading state in this page's own ground, name and type, in place of the engine's
+   stock splash. Static HTML and CSS only: the loader, its byte counts and the CSP
+   hash of the inline script are untouched. The rule is the engine's real progress
+   element, so it stays indeterminate (no invented percentage) until bytes arrive. */
+html,body{background:#3d8082}
+#canvas{background:#3d8082}
+#status{background:#3d8082;color:#f4efe3;visibility:hidden}
+#status-splash{display:none}
+#ld{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;text-align:center;padding:0 32px}
+#ld-mark{color:#f4efe3;margin-bottom:22px}
+#ld-name{font-family:'Iowan Old Style',Baskerville,Georgia,serif;font-size:21px;letter-spacing:.40em;text-indent:.40em;text-transform:uppercase;color:#f4efe3;opacity:.92}
+#ld-rule{width:118px;height:1px;margin:20px 0 14px;background:#f4efe3;opacity:.42;overflow:hidden;position:relative}
+#ld-word{font-family:'Iowan Old Style',Baskerville,Georgia,serif;font-size:11px;letter-spacing:.18em;text-transform:lowercase;color:#f4efe3;opacity:.55}
+#status-progress{position:static;display:none;width:132px;height:3px;margin:22px 0 14px;-webkit-appearance:none;appearance:none;border:0;background:transparent;margin:20px auto 12px}
+#status-progress::-webkit-progress-bar{background:#f4efe3;opacity:.18}
+#status-progress::-webkit-progress-value{background:#fbf8f0}
+#status-progress::-moz-progress-bar{background:#fbf8f0}
+#status-notice{font-family:'Iowan Old Style',Baskerville,Georgia,serif;color:#f4efe3;max-width:26em;line-height:1.6;padding:18px 0 0}
+</style>
+<style>/* idiom */#status-progress::-webkit-progress-value{background:repeating-linear-gradient(90deg,#fbf8f0 0 6px,rgba(251,248,240,.22) 6px 8px)}#status-progress::-moz-progress-bar{background:#fbf8f0}</style>
+<style>/* track character */#status-progress::-webkit-progress-bar{background:repeating-linear-gradient(90deg,rgba(244,239,227,.34) 0 6px,rgba(244,239,227,.10) 6px 8px);opacity:1}#status-progress::-moz-progress-bar{background:rgba(128,128,128,.25)}</style>
+<style>/* honest state */#status-progress:indeterminate + #ld-word::after{content:" \00b7 waiting on the engine"}</style>
+</head>
 	<body>
 		<canvas id="canvas">
 			Your browser does not support the canvas tag.
@@ -107,8 +131,9 @@ body {
 		</noscript>
 
 		<div id="status">
+		<div id="ld"><div id="ld-mark"><svg width="72" height="29" viewBox="0 0 40 16" fill="none" stroke="currentColor" stroke-width="1.4" opacity="1"><path d="M2 14h36"/><path d="M7 14V9h6v5M17 14V6h7v8M28 14V10h6v4"/></svg></div><div id="ld-name">TIDEMILL</div><progress id="status-progress"></progress><div id="ld-word">raising the town</div></div>
+
 			<img id="status-splash" class="show-image--false fullsize--true use-filter--true" src="index.png" alt="">
-			<progress id="status-progress"></progress>
 			<div id="status-notice"></div>
 		</div>
 
