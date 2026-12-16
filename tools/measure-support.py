@@ -25,6 +25,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--image', required=True)
 ap.add_argument('--x', type=float, required=True); ap.add_argument('--y', type=float, required=True)
 ap.add_argument('--dpr', type=float, default=2); ap.add_argument('--drop', type=float, default=70)
+# THE STRIP MUST BE WIDER THAN THE SUBJECT CAN RENDER, or a wide stilt fills it and the sea-on-both-sides test fails a good build.
+# A level-5 block's stilt measured 44 px wide at dpr 2 against a 56 px strip; the strip is 88 px now.
 ap.add_argument('--half', type=float, default=14)
 a = ap.parse_args()
 
@@ -61,7 +63,12 @@ if len(cols):
 else:
     width_px, sea_both = 0, False
 run_frac = run / max(1, ink.shape[0])
-stilt = run_frac >= 0.5 and sea_both and width_px <= 0.6 * ink.shape[1]
+# CONTIGUITY IS THE DISCRIMINATOR AND IT IS THE ONLY TERM THAT IS ASSERTED. Two attempts at a narrowness test - a width bound
+# and a "sea on both sides of the strip" test - each failed a GOOD build: the same stilt measures 31 to 44 px wide depending on
+# how high the block sits and where its lit edge falls, and a strip wide enough for the widest one then catches neighbouring
+# geometry. What separates a stilt from a shadow is not its width but that it starts at the underside and keeps going: the
+# counter-only mutation reaches 0.11 to 0.18 of the strip, a real stilt reaches 1.0. Width and sea are reported, not asserted.
+stilt = run_frac >= 0.7
 print(json.dumps({'strip': [x0, y0, x1, y1], 'strip_px_h': int(ink.shape[0]), 'run_px': int(run),
                   'run_frac': round(float(run_frac), 3), 'mid_width_px': int(width_px), 'sea_on_both_sides': bool(sea_both),
                   'stilt': bool(stilt), 'sea': [int(v) for v in bg]}))

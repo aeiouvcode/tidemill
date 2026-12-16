@@ -78,20 +78,30 @@ if (unsupported.length) {
       const cl=mul(pm, mul(vm,p)); if (cl[3]<=0) continue;
       out.push([Math.round((cl[0]/cl[3]*0.5+0.5)*innerWidth), Math.round((-cl[1]/cl[3]*0.5+0.5)*innerHeight)]); }
     return out;})()`);
-  const clear = (projs || []).find(([x, y]) => x >= 96 && x <= 348 && y >= 110 && y <= 700);
-  const proj = clear || null;
+  const clear = (projs || []).filter(([x, y]) => x >= 96 && x <= 348 && y >= 110 && y <= 700);
+  const proj = clear[0] || null;
   if (!proj) { add('an unsupported block projects into the clear canvas', 'harness', false, `${(projs || []).length} projected, none clear of the palette and the hint`); }
   else {
     const shot = '/tmp/support-arm-' + process.pid + '.png';
     try {
       execFileSync('node', [join(HERE, 'capture.mjs'), '--url', URL_ + HASH, '--out', shot, '--w', '390', '--h', '844', '--dpr', '2', '--wait', '5000'], { stdio: 'pipe' });
-      const m = JSON.parse(execFileSync('python3', [join(HERE, 'measure-support.py'), '--image', shot, '--x', String(proj[0]), '--y', String(proj[1]), '--dpr', '2'], { encoding: 'utf8' }));
+      // EVERY VISIBLE UNSUPPORTED BLOCK IS MEASURED, not just the first one that happened to land clear. A build that draws a
+      // stilt under one block and skips the others passed the single-block version of this arm - the same shape as the counter
+      // that increments without geometry, one level down. The capture is taken once and each clear block is measured on it.
+      const measured = clear.map(([x, y]) => ({ x, y, m: JSON.parse(execFileSync('python3', [join(HERE, 'measure-support.py'), '--image', shot, '--x', String(x), '--y', String(y), '--dpr', '2'], { encoding: 'utf8' })) }));
+      const m = measured[0].m;
       // A STILT IS A CONTIGUOUS NARROW RUN FROM THE UNDERSIDE, NOT INK. The adversary this arm is written against by name is
       // the mutation that counts a support and emits no geometry; it passed the two-count arm and it passed the earlier ink
       // arm, because a block's shadow on the water is ink. A shadow does not start at the underside and does not have sea a
       // few pixels out on both sides, so those two properties are what is asserted, and no colour is assumed anywhere.
-      add('a stilt is drawn under the unsupported block, not merely counted', 'subject', m.stilt === true,
-        `run ${m.run_px}/${m.strip_px_h} px down from the underside at ${proj[0]},${proj[1]} (${m.run_frac} of the strip), ${m.mid_width_px} px wide with sea on both sides: ${m.sea_on_both_sides}`);
+      const missing = measured.filter(o => o.m.stilt !== true);
+      // WHAT THIS ASSERTS: geometry runs from the block's underside down, for the whole strip, under every visible unsupported
+      // block. WHAT IT DOES NOT ASSERT: that the geometry is narrow, or that it is a stilt rather than a slab. Width and sea are
+      // reported beside the run so a reader can see the shape, and the mutation this arm is written against - counter
+      // incremented, nothing drawn - reaches 0.11 to 0.18 of the strip against a real stilt's 1.0.
+      add(`a stilt is drawn under every visible unsupported block, not merely counted (${measured.length} measured)`, 'subject',
+        measured.length > 0 && missing.length === 0,
+        measured.map(o => `${o.x},${o.y}: run ${o.m.run_px}/${o.m.strip_px_h} px (${o.m.run_frac}), ${o.m.mid_width_px} px wide, sea both sides ${o.m.sea_on_both_sides}`).join(' | '));
     } catch (e) { add('the support could be measured from the picture', 'harness', false, String(e.message).slice(0, 160)); }
   }
 }

@@ -401,6 +401,35 @@ function fitStripHeight() {
   const sr = strip.getBoundingClientRect(), hr = hint.getBoundingClientRect();
   const room = Math.max(140, Math.round(hr.top - 16 - sr.top));
   strip.style.maxHeight = room + 'px';
+  // THE STRIP WRAPS RATHER THAN CLIPPING, BECAUSE A CLIPPED SWATCH IS UNREACHABLE. At 844x390 nine of the fifteen sat below the
+  // clip and no gesture could bring them up - #pal and its buttons carry pointer-events:none, so a wheel or a drag over the strip
+  // is delivered to the canvas underneath and scrollTop never moves. The strip had overflow-y:auto and no way to use it.
+  // So the column count is MEASURED from the room the hint leaves: one column when fifteen fit, two or three when they do not.
+  // Nothing shrinks - the swatches stay 48 px, which is the axis that was just won.
+  const btns = strip.children; if (!btns.length) return;
+  const sw = btns[0].offsetHeight || 48;
+  // prefer the fewest columns, and inside that the widest gap: the gap is what gives the selected swatch's ring somewhere to sit
+  // that is not over its neighbour. 320x568 needs two columns at a 4 px gap - one column is 12 px too tall there - which is why
+  // the gap is searched rather than fixed.
+  let cols = 1, gap = 6;
+  outer: for (const c of [1, 2, 3, 4]) {
+    for (const g of [6, 4, 2, 0]) {
+      const rows = Math.ceil(btns.length / c), w = c * sw + (c - 1) * g;
+      // the strip may take a quarter of the width and no more: at 390 px two columns left 252 px of free width for a town that
+      // renders 291 px wide, and the framing gate measured it running off the screen. Landscape has the width to spare; portrait
+      // does not, so portrait keeps one column and scrolls it (see the routed drag below).
+      if (rows * sw + (rows - 1) * g <= room && w + 12 <= Math.max(sw, innerWidth * 0.25)) { cols = c; gap = g; break outer; }
+    }
+  }
+  const rows = Math.ceil(btns.length / cols);
+  strip.style.display = 'grid';
+  strip.style.gridTemplateColumns = `repeat(${cols}, ${sw}px)`;
+  strip.style.gap = gap + 'px';
+  strip.style.width = (cols * sw + (cols - 1) * gap) + 'px';   // the 6 px padding is already in the box model
+  strip.dataset.cols = String(cols);
+  // one column keeps the page's original look exactly; anything wider only happens on a viewport that could not have shown them all
+  if (cols > 1) strip.style.maxHeight = 'none';
+  strip.dataset.rows = String(rows);
 }
 
 function frameStrip() {
@@ -659,11 +688,23 @@ const el = renderer.domElement; let down = null, pointers = 0, lpTimer = 0, last
 el.addEventListener('pointerdown', ev => {
   pointers++; lastInteract = performance.now(); controls.autoRotate = false;
   if (pointers > 1) { down = null; clearTimeout(lpTimer); return; }
-  down = { x: ev.clientX, y: ev.clientY, t: performance.now(), btn: ev.button, used: false, pal: palHit(ev.clientX, ev.clientY) };
+  down = { x: ev.clientX, y: ev.clientY, t: performance.now(), btn: ev.button, used: false, pal: palHit(ev.clientX, ev.clientY),
+    // A DRAG THAT STARTS ON THE STRIP SCROLLS THE STRIP, because nothing else can. #pal and its buttons carry pointer-events:none
+    // so that a tap falls through to the canvas and palHit() can pick the swatch - which also means no wheel and no drag ever
+    // reaches the container, and on a viewport too short for fifteen swatches the hidden ones were unreachable by any gesture.
+    // The press is the only place the page can intercept it, so it is intercepted here: inside the strip's rect, a vertical drag
+    // moves the strip instead of orbiting the camera. Outside it, nothing changes.
+    strip: (() => { const r = pal.getBoundingClientRect(); return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom ? { top: pal.scrollTop, y: ev.clientY } : null; })() };
   // a press on a swatch is not a press on the water: no long-press erase, and no block placed on release
   if (down.pal < 0 && ev.pointerType !== 'mouse') lpTimer = setTimeout(() => { if (down && !down.moved) { down.used = true; act(down.x, down.y, true); } }, 480);
 });
-el.addEventListener('pointermove', ev => { if (down && Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 8) { down.moved = true; clearTimeout(lpTimer); } });
+el.addEventListener('pointermove', ev => {
+  if (down && down.strip && pal.scrollHeight > pal.clientHeight + 1 && Math.abs(ev.clientY - down.strip.y) > 6) {
+    pal.scrollTop = down.strip.top - (ev.clientY - down.strip.y);   // the strip follows the finger
+    down.used = true; down.moved = true; clearTimeout(lpTimer); palFade(); return;   // and the camera does not move
+  }
+  if (down && Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 8) { down.moved = true; clearTimeout(lpTimer); }
+});
 const up = ev => {
   pointers = Math.max(0, pointers - 1); clearTimeout(lpTimer);
   if (down && !down.moved && !down.used && performance.now() - down.t < 450) {
