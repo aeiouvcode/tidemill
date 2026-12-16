@@ -9,9 +9,41 @@
   html,body{margin:0;height:100%;overflow:hidden;background:#4a898e;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   body{font:500 13px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#fff}
   canvas{display:block}
-  #pal{position:fixed;left:max(12px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:0}
-  #pal button{width:44px;height:44px;box-sizing:border-box;padding:10px;background-clip:content-box!important;border-radius:17px;border:0;box-shadow:none;transition:transform .18s cubic-bezier(.3,1.6,.5,1);cursor:pointer}
-  #pal button.on{transform:scale(1.22);outline:2px solid #fff;outline-offset:1px}
+  /* THE PALETTE IS A PAINTING TARGET, NOT A GESTURE TARGET. It is a fixed strip over the canvas, so with pointer events on
+   it, a press that starts on a swatch never reaches the canvas: OrbitControls never sees the pointerdown, nothing
+   orbits, and the button's click fires on release whatever the finger did. The strip and its buttons are therefore
+   transparent to the pointer, and the canvas owns the gesture - a press inside a 44x44 rect that lifts without
+   moving selects that colour, and a press that moves past the canvas's own 8px threshold orbits. Keyboard and
+   assistive-technology activation are unaffected: pointer-events:none removes pointer hit-testing and nothing else. */
+/* THE STRIP FITS THE VIEWPORT IT IS IN. Fifteen 44 px swatches are a 660 px column, and fixed at 50% with no height limit
+   that column runs off both ends of a landscape phone: measured at 667x375 the first swatch sat at top -142 and four were
+   off-screen above and four below, with the selected one - the first - never in view, so the reader could not see which
+   colour was chosen. The column now takes the height it has, scrolls inside itself when the swatches do not fit, and the
+   selected swatch is scrolled into view on selection. 88 px of the viewport is kept clear at each end so the column clears
+   the title at the top and the tools at the bottom. */
+#pal{position:fixed;left:max(12px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:0;pointer-events:none;max-height:calc(100vh - 88px);max-height:calc(100dvh - 88px);overflow-y:auto;padding:6px;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none}
+  #pal::-webkit-scrollbar{display:none}
+  /* AND IT SAYS WHEN THERE IS MORE. At 844x390 the clip falls on a swatch boundary, six swatches fit flush, and nine colours
+   are hidden below with nothing to say so - the one place a reader cannot tell. A fade at the clipped edge says it, and a
+   fade at the top too once the strip has been scrolled, so the strip reads as a window over a longer column rather than as a
+   column that happens to end there. A mask fades what is painted at the edge of the box, so it does not scroll with content. */
+  #pal.more{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),rgba(0,0,0,0));mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),rgba(0,0,0,0))}
+  #pal.more.above{-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 0,#000 18px,#000 calc(100% - 18px),rgba(0,0,0,0));mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 0,#000 18px,#000 calc(100% - 18px),rgba(0,0,0,0))}
+  #pal button{flex:0 0 auto}
+  #pal button{width:44px;height:44px;box-sizing:border-box;padding:10px;background-clip:content-box!important;border-radius:17px;border:0;box-shadow:none;transition:transform .18s cubic-bezier(.3,1.6,.5,1);cursor:pointer;pointer-events:none}
+  /* the keyboard route is not a secret: a focused swatch is ringed, and it is reachable by Tab because a button is a button */
+  #pal button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  /* ONE FAINT LINE ON THE UNSELECTED, AND THE SELECTION OUTSIDE THE BOX. Fifteen chips carrying a dark-and-cream double outline
+   read as a stack of buttons rather than as colour, and a selection ring drawn inside the box is quiet at a glance. On a palette
+   the selection has to be the loudest thing in the strip: the chosen swatch now wears its white ring OUTSIDE its box, with a
+   dark line beyond that so it still reads against pale water, and the unselected swatches keep a single faint line to separate
+   them from the sea. frameStrip() reads the widest rendered edge from computed styles, so it follows this without a constant. */
+  #pal button:not(.on):not(:focus-visible){position:relative}
+  #pal button:not(.on):not(:focus-visible)::before{content:"";position:absolute;inset:8px;border:1.5px solid rgba(24,49,53,.45);border-radius:11px;pointer-events:none}
+  #pal button.on{transform:scale(1.22);outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 4.5px rgba(24,49,53,.55);
+    /* the ring is drawn outside the box, so it needs to paint above its neighbours or the next swatch clips it - watched in a
+       390 px capture: the white ring survived only as an arc under the chip, with the corners cut off. */
+    position:relative;z-index:2}
   #tools{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px}
   #tools button{width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;display:grid;place-items:center;cursor:pointer;transition:transform .15s,background .2s}
   #tools button:active{transform:scale(.9)}

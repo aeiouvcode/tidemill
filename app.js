@@ -356,6 +356,33 @@ controls.target.set(1.3, 3.3, -0.7);
 { const d = innerWidth < innerHeight ? 43 : 29, az = 0.55, pol = 0.98; camera.position.set(1.3 + Math.sin(pol) * Math.sin(az) * d, Math.cos(pol) * d + 3.3, -0.7 + Math.sin(pol) * Math.cos(az) * d); }
 controls.update();
 
+// THE STRIP IS PART OF THE VIEWPORT, SO THE TOWN IS FRAMED IN WHAT IS LEFT OF IT. The palette is a fixed strip down the left
+// edge. Framing the town to the centre of the screen put its left shoulder under the swatches on a phone: at 390x844 the
+// town measured x 33..324 while the strip ran to x 56, so 23 px of the tower sat behind the controls - measured by
+// tools/verify-framing.mjs, which projects every block through the live camera itself. The camera now carries a view offset
+// of half the strip's width, which moves the town right by that much and centres it in the free area. Picking is unchanged:
+// Raycaster.setFromCamera unprojects through the same offset projection, and the palette's own five-point gate still passes.
+// The offset is read from the strip's live rect, so it follows the strip if the strip moves.
+function frameStrip() {
+  const strip = document.getElementById('pal'), r = strip.getBoundingClientRect();
+  // The widest the strip can render, not the width it happens to have now: a selected swatch is scaled 1.22 about its centre,
+  // so it reaches 0.61 of a swatch-width past its layout edge. Read from offset* (layout) so the scale cannot flatter it.
+  // The widest the strip can RENDER, ink included: a selected swatch is scaled 1.22 about its centre, and its 1.5 px shadow
+  // (or a focused swatch's 3 px ring at 2 px offset) is drawn outside that. At 390 px the layout box ends at 56, the scaled
+  // swatch at 60.84, and the ink at 64.34 - so 61 would have left a gap 3.34 px narrower than the one the reader sees.
+  let edge = r.right;
+  for (const b of strip.children) {
+    const cs = getComputedStyle(b), ow = parseFloat(cs.outlineWidth) || 0, off = parseFloat(cs.outlineOffset) || 0;
+    const ink = Math.max(0, off) + ow + (cs.boxShadow && cs.boxShadow !== 'none' ? 1.5 : 0);
+    edge = Math.max(edge, r.left + b.offsetLeft + b.offsetWidth / 2 + b.offsetWidth * 0.61 + ink);
+  }
+  const gutter = r.left;                          // the strip's own margin from the screen edge, reused as the town's air
+  const shift = Math.round(edge / 2 + gutter);   // half the widest edge to centre in the free area, plus the page's own gutter as air
+  if (shift > 0) camera.setViewOffset(innerWidth, innerHeight, -shift, 0, innerWidth, innerHeight);
+  else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+}
+
 scene.add(new THREE.HemisphereLight('#d7f0ee', '#5a8a86', 1.55));
 const sun = new THREE.DirectionalLight('#fff0d8', 2.4);
 sun.position.set(-14, 22, 10); sun.castShadow = true;
@@ -473,10 +500,15 @@ function encode() {
   const out = []; for (const [k, col] of [...blocks].sort((a, b) => a[0] - b[0])) { const c = Math.floor(k / 32), lv = k % 32; const v = (c << 12) | (lv << 6) | col; out.push(B64[(v >> 18) & 63], B64[(v >> 12) & 63], B64[(v >> 6) & 63], B64[v & 63]); }
   return 'g' + GRID_SEED + '.' + out.join('');
 }
+// A DECODER THAT SILENTLY DROPS BLOCKS IS THE SAME CLASS OF DEFECT AS AN IMPORTER THAT SILENTLY DROPS FIELDS. A truncated
+// link, a character mangled by a chat client, or a link from a build with a different grid all decode to a PARTIAL town
+// that looks deliberate - the player sees a smaller island and no reason for it. decode() therefore counts what it could
+// not read, and the caller says so instead of presenting the remains as the town.
 function decode(s) {
   const m = /^g(\d+)\.([A-Za-z0-9_-]*)$/.exec(s || ''); if (!m || +m[1] !== GRID_SEED) return null;
-  const d = m[2], res = new Map();
-  for (let i = 0; i + 3 < d.length; i += 4) { const v = (B64.indexOf(d[i]) << 18) | (B64.indexOf(d[i + 1]) << 12) | (B64.indexOf(d[i + 2]) << 6) | B64.indexOf(d[i + 3]); const c = v >> 12, lv = (v >> 6) & 63, col = v & 63; if (c < cells.length && lv < MAXK && col < PALETTE.length) res.set(key(c, lv), col); }
+  const d = m[2], res = new Map(); let dropped = 0, trailing = d.length % 4;
+  for (let i = 0; i + 3 < d.length; i += 4) { const v = (B64.indexOf(d[i]) << 18) | (B64.indexOf(d[i + 1]) << 12) | (B64.indexOf(d[i + 2]) << 6) | B64.indexOf(d[i + 3]); const c = v >> 12, lv = (v >> 6) & 63, col = v & 63; if (c < cells.length && lv < MAXK && col < PALETTE.length) res.set(key(c, lv), col); else dropped++; }
+  res.dropped = dropped; res.trailing = trailing; res.bytes = d.length;
   return res;
 }
 function save() { const s = encode(); try { localStorage.setItem('tidemill.town.v3', s); } catch (e) { } history.replaceState(null, '', '#' + s); }
@@ -508,7 +540,29 @@ function defaultTown() {
 // ---------- interaction ----------
 let color = 0, erase = false; const undoStack = [];
 const pal = document.getElementById('pal');
-PALETTE.forEach((h, i) => { const b = document.createElement('button'); b.style.background = h; b.ariaLabel = 'Colour ' + (i + 1); b.onclick = () => { color = i; setErase(false); [...pal.children].forEach((x, j) => x.classList.toggle('on', j === i)); }; pal.appendChild(b); });
+// the strip fades at whichever edge it is cut off at, and only while there is something past that edge
+function palFade() {
+  const more = pal.scrollHeight > pal.clientHeight + 1;
+  pal.classList.toggle('more', more);
+  pal.classList.toggle('above', more && pal.scrollTop > 1);
+}
+pal.addEventListener('scroll', palFade, { passive: true });
+
+function selectSwatch(i) { color = i; setErase(false); [...pal.children].forEach((x, j) => x.classList.toggle('on', j === i));
+  // the strip may be scrolled on a short viewport, so the colour that is now selected is brought into view - a selection the
+  // reader cannot see is not a selection. block:'nearest' does nothing when it is already visible.
+  const b = pal.children[i]; if (b && pal.scrollHeight > pal.clientHeight) b.scrollIntoView({ block: 'nearest' }); palFade(); }
+PALETTE.forEach((h, i) => { const b = document.createElement('button'); b.style.background = h; b.ariaLabel = 'Colour ' + (i + 1); b.onclick = () => selectSwatch(i); pal.appendChild(b); });
+// which swatch, if any, is under this pointer. The rects are read at press time so a resize or a safe-area inset cannot
+// leave a stale hit box behind, and the box is the button's own 44x44 - the target size does not change with the owner.
+function palHit(x, y) {
+  // layout coordinates, not getBoundingClientRect: the selected swatch is scaled 1.22, so its rect is 54px wide and would
+  // steal presses from its neighbours. offset* is the layout box and the transform does not touch it.
+  const r = pal.getBoundingClientRect(), cx = x - r.left + pal.scrollLeft, cy = y - r.top + pal.scrollTop;
+  for (let i = 0; i < pal.children.length; i++) { const c = pal.children[i];
+    if (cx >= c.offsetLeft && cx <= c.offsetLeft + c.offsetWidth && cy >= c.offsetTop && cy <= c.offsetTop + c.offsetHeight) return i; }
+  return -1;
+}
 pal.children[0].classList.add('on');
 const eraseBtn = document.getElementById('erase');
 function setErase(v) { erase = v; eraseBtn.classList.toggle('on', v); }
@@ -564,22 +618,40 @@ const el = renderer.domElement; let down = null, pointers = 0, lpTimer = 0, last
 el.addEventListener('pointerdown', ev => {
   pointers++; lastInteract = performance.now(); controls.autoRotate = false;
   if (pointers > 1) { down = null; clearTimeout(lpTimer); return; }
-  down = { x: ev.clientX, y: ev.clientY, t: performance.now(), btn: ev.button, used: false };
-  if (ev.pointerType !== 'mouse') lpTimer = setTimeout(() => { if (down && !down.moved) { down.used = true; act(down.x, down.y, true); } }, 480);
+  down = { x: ev.clientX, y: ev.clientY, t: performance.now(), btn: ev.button, used: false, pal: palHit(ev.clientX, ev.clientY) };
+  // a press on a swatch is not a press on the water: no long-press erase, and no block placed on release
+  if (down.pal < 0 && ev.pointerType !== 'mouse') lpTimer = setTimeout(() => { if (down && !down.moved) { down.used = true; act(down.x, down.y, true); } }, 480);
 });
 el.addEventListener('pointermove', ev => { if (down && Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 8) { down.moved = true; clearTimeout(lpTimer); } });
 const up = ev => {
   pointers = Math.max(0, pointers - 1); clearTimeout(lpTimer);
-  if (down && !down.moved && !down.used && performance.now() - down.t < 450) act(down.x, down.y, down.btn === 2);
+  if (down && !down.moved && !down.used && performance.now() - down.t < 450) {
+    if (down.pal >= 0) selectSwatch(down.pal);            // a tap on the strip picks the colour
+    else act(down.x, down.y, down.btn === 2);
+  }
   down = null; lastInteract = performance.now();
 };
 el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { pointers = Math.max(0, pointers - 1); down = null; clearTimeout(lpTimer); });
 el.addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; renderer.setSize(innerWidth, innerHeight); frameStrip(); palFade(); });
 
 // ---------- boot ----------
-blocks = decode(location.hash.slice(1)) || decode((() => { try { return localStorage.getItem('tidemill.town.v3'); } catch (e) { return null; } })()) || defaultTown();
-rebuild(); save();
+// THE LINK IS READ BEFORE ANYTHING ELSE, AND WHAT IT COULD NOT READ IS SAID OUT LOUD. A link that decodes to nothing is
+// not a town - it is a broken link - so it falls back to the last town in this browser, or the default one, and says so.
+const hashTown = decode(location.hash.slice(1));
+const storedTown = decode((() => { try { return localStorage.getItem('tidemill.town.v3'); } catch (e) { return null; } })());
+const linkProblem = (() => {
+  if (!location.hash || location.hash.length < 2) return '';
+  if (!hashTown) return 'that link could not be read - showing ' + (storedTown && storedTown.size ? 'your last town' : 'the starting town');
+  if (hashTown.size === 0) return 'that link holds no town - showing ' + (storedTown && storedTown.size ? 'your last town' : 'the starting town');
+  // no invented count: cutting the tail removes whole entries, and how many were meant cannot be known from what is left.
+  // Say what is true - part of it could not be read - rather than a number that would understate the loss.
+  if (hashTown.dropped || hashTown.trailing) return 'the link is damaged - part of it could not be read, so this town may be missing blocks';
+  return '';
+})();
+blocks = (hashTown && hashTown.size ? hashTown : (storedTown && storedTown.size ? storedTown : defaultTown()));
+rebuild(); save(); frameStrip(); palFade();
+if (linkProblem) setTimeout(() => say(linkProblem), 600);   // after the title has faded, so it is read not missed
 controls.autoRotateSpeed = 0.35;
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
@@ -591,4 +663,12 @@ renderer.setAnimationLoop(() => {
   for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.t += dt; r.m.scale.setScalar(0.2 + r.t * 1.6); r.m.material.opacity = Math.max(0, 0.8 - r.t * 1.2); if (r.t > 0.7) { scene.remove(r.m); r.m.material.dispose(); ripples.splice(i, 1); } }
   renderer.render(scene, camera);
 });
-window.__tm = { act, cells, blocks: () => blocks, camera, controls, encode, setColor: i => { color = i; } };
+// the build's own hook, plus what a gesture gate needs to read: the selected colour, the strip's layout boxes (offset*,
+// so the selected swatch's 1.22 transform cannot inflate a hit box), and the block count
+window.__tm = { act, cells, blocks: () => blocks, camera, controls, encode, setColor: i => { color = i; },
+  get color() { return color; }, get selected() { return [...pal.children].findIndex(x => x.classList.contains('on')); },
+  // THE BOX THE READER SEES, SO THE STRIP'S OWN SCROLL COMES OFF IT. offsetTop is layout and knows nothing about the strip
+  // scrolling; on a short viewport the strip scrolls, and this hook reported swatch 14 at y 660 while it was drawn at y 480 -
+  // so a gate that trusted it was pressing coordinates in the wrong place and passing. palHit() always added scrollTop; this
+  // hook is the one that did not, which is the fifth instrument-over-subject finding today and the second in a gate.
+  palBox: i => { const r = pal.getBoundingClientRect(), c = pal.children[i]; return [r.left + c.offsetLeft - pal.scrollLeft, r.top + c.offsetTop - pal.scrollTop, c.offsetWidth, c.offsetHeight]; } };
