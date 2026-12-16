@@ -171,6 +171,19 @@ add('town is fully on screen', 'subject', tx0 >= 0 && tx1 <= VW && ty0 >= 0 && t
   `town ${JSON.stringify(first.town)} inside 0,0..${VW},${VH}`);
 add('town is not cropped by the strip side', 'subject', tx1 <= VW,
   `town right edge ${tx1} vs viewport width ${VW}`);
+// AND THE FIXED THINGS AGAINST EACH OTHER. The hint, the strip and the title are all pinned over the canvas, and a change to
+// one can move it into another: going to 48 px targets made the strip 720 px tall, and centred it ran through the hint band by
+// 1,013 px2 at 390x844 and 2,027 px2 at 320x568 - a regression this gate did not look for because it only compared the town
+// with each of them. Measured here as pairs, so the next change that moves one of them fails on the pair it broke.
+const fixedPairs = await ev(`(()=>{const ids=['pal','hint','title'];
+  const r=Object.fromEntries(ids.map(i=>{const e=document.getElementById(i); const b=e.getBoundingClientRect();
+    return [i,[Math.round(b.left),Math.round(b.top),Math.round(b.right),Math.round(b.bottom)]];}));
+  const ov=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
+  return {rects:r, hintXPal:Math.round(ov(r.pal,r.hint)), palXTitle:Math.round(ov(r.pal,r.title)), hintXTitle:Math.round(ov(r.hint,r.title))};})()`);
+add('the strip does not overlap the hint line', 'subject', fixedPairs.hintXPal === 0,
+  `strip ${JSON.stringify(fixedPairs.rects.pal)} vs hint ${JSON.stringify(fixedPairs.rects.hint)}: overlap ${fixedPairs.hintXPal} px2`);
+add('the strip does not overlap the title', 'subject', fixedPairs.palXTitle === 0,
+  `overlap ${fixedPairs.palXTitle} px2`);
 if (hint && hint.shown) {
   const [hx0, hy0, hx1, hy1] = hint.rect;
   const ox = Math.max(0, Math.min(tx1, hx1) - Math.max(tx0, hx0));

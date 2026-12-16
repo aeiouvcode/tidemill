@@ -363,6 +363,18 @@ controls.update();
 // of half the strip's width, which moves the town right by that much and centres it in the free area. Picking is unchanged:
 // Raycaster.setFromCamera unprojects through the same offset projection, and the palette's own five-point gate still passes.
 // The offset is read from the strip's live rect, so it follows the strip if the strip moves.
+// THE STRIP MAY NOT GROW INTO THE HINT LINE. Going to 48 px targets made the column 720 px tall, and centred in a 844 px
+// viewport it ran from y 56 to 788 - straight through the hint band at 751..768. Measured after the deploy: the hint overlapped
+// the palette by 1,013 px2 at 390x844 and 2,027 px2 at 320x568. So the strip's height is now taken from the hint's own top edge
+// rather than from a reserved constant, which is the same discipline frameStrip already uses for the strip's width.
+function fitStripHeight() {
+  const strip = document.getElementById('pal'), hint = document.getElementById('hint');
+  if (!strip || !hint) return;
+  const sr = strip.getBoundingClientRect(), hr = hint.getBoundingClientRect();
+  const room = Math.max(140, Math.round(hr.top - 16 - sr.top));
+  strip.style.maxHeight = room + 'px';
+}
+
 function frameStrip() {
   const strip = document.getElementById('pal'), r = strip.getBoundingClientRect();
   // The widest the strip can render, not the width it happens to have now: a selected swatch is scaled 1.22 about its centre,
@@ -542,6 +554,7 @@ let color = 0, erase = false; const undoStack = [];
 const pal = document.getElementById('pal');
 // the strip fades at whichever edge it is cut off at, and only while there is something past that edge
 function palFade() {
+  fitStripHeight();
   const more = pal.scrollHeight > pal.clientHeight + 1;
   pal.classList.toggle('more', more);
   pal.classList.toggle('above', more && pal.scrollTop > 1);
@@ -650,7 +663,7 @@ const linkProblem = (() => {
   return '';
 })();
 blocks = (hashTown && hashTown.size ? hashTown : (storedTown && storedTown.size ? storedTown : defaultTown()));
-rebuild(); save(); frameStrip(); palFade();
+rebuild(); save(); frameStrip(); requestAnimationFrame(() => { fitStripHeight(); frameStrip(); palFade(); });
 if (linkProblem) setTimeout(() => say(linkProblem), 600);   // after the title has faded, so it is read not missed
 controls.autoRotateSpeed = 0.35;
 const clock = new THREE.Clock();
