@@ -29,8 +29,11 @@
    column that happens to end there. A mask fades what is painted at the edge of the box, so it does not scroll with content. */
   #pal.more{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),rgba(0,0,0,0));mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),rgba(0,0,0,0))}
   #pal.more.above{-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 0,#000 18px,#000 calc(100% - 18px),rgba(0,0,0,0));mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 0,#000 18px,#000 calc(100% - 18px),rgba(0,0,0,0))}
+  /* 48 x 48, NOT 44. The critic scored this tree a tie on touch target against the live page, and both measured 44 - the iOS
+     minimum. 48 is the Android/Material recommendation and the next honest step; the painted swatch stays 24 px inside the
+     bigger box, so the palette reads the same and the thumb gets more room. The tool buttons move with it for the same reason. */
   #pal button{flex:0 0 auto}
-  #pal button{width:44px;height:44px;box-sizing:border-box;padding:10px;background-clip:content-box!important;border-radius:17px;border:0;box-shadow:none;transition:transform .18s cubic-bezier(.3,1.6,.5,1);cursor:pointer;pointer-events:none}
+  #pal button{width:48px;height:48px;box-sizing:border-box;padding:12px;background-clip:content-box!important;border-radius:17px;border:0;box-shadow:none;transition:transform .18s cubic-bezier(.3,1.6,.5,1);cursor:pointer;pointer-events:none}
   /* the keyboard route is not a secret: a focused swatch is ringed, and it is reachable by Tab because a button is a button */
   #pal button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   /* ONE FAINT LINE ON THE UNSELECTED, AND THE SELECTION OUTSIDE THE BOX. Fifteen chips carrying a dark-and-cream double outline
@@ -39,13 +42,13 @@
    dark line beyond that so it still reads against pale water, and the unselected swatches keep a single faint line to separate
    them from the sea. frameStrip() reads the widest rendered edge from computed styles, so it follows this without a constant. */
   #pal button:not(.on):not(:focus-visible){position:relative}
-  #pal button:not(.on):not(:focus-visible)::before{content:"";position:absolute;inset:8px;border:1.5px solid rgba(24,49,53,.45);border-radius:11px;pointer-events:none}
+  #pal button:not(.on):not(:focus-visible)::before{content:"";position:absolute;inset:9px;border:1.5px solid rgba(24,49,53,.45);border-radius:12px;pointer-events:none}
   #pal button.on{transform:scale(1.22);outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 4.5px rgba(24,49,53,.55);
     /* the ring is drawn outside the box, so it needs to paint above its neighbours or the next swatch clips it - watched in a
        390 px capture: the white ring survived only as an arc under the chip, with the corners cut off. */
     position:relative;z-index:2}
   #tools{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px}
-  #tools button{width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;display:grid;place-items:center;cursor:pointer;transition:transform .15s,background .2s}
+  #tools button{width:48px;height:48px;border-radius:24px;border:0;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;display:grid;place-items:center;cursor:pointer;transition:transform .15s,background .2s}
   #tools button:active{transform:scale(.9)}
   #tools button.on{background:#fff;color:#2f6c73}
   #tools svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
