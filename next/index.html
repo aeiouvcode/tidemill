@@ -22,6 +22,15 @@
   #toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-60px);background:rgba(255,255,255,.92);color:#2f6c73;padding:8px 14px;border-radius:16px;transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
   #toast.show{transform:translate(-50%,0)}
   .fade{opacity:0!important}
+
+/* This page had no page-chosen focus indicator at all - its controls relied on the browser default,
+   which is thin and does not paint in this build. Two-tone inset ring: the light half reads on a dark
+   swatch, the dark shadow on a pale one, and the inset half cannot be clipped by #pal. */
+#pal button:focus-visible, button:focus-visible {
+	outline: 2px solid #ffffff;
+	outline-offset: -4px;
+	box-shadow: 0 0 0 2px #000000;
+}
 </style>
 </head>
 <body>
