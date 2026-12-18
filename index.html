@@ -38,7 +38,7 @@
   #pal button{flex:0 0 auto}
   #pal button{width:48px;height:48px;box-sizing:border-box;padding:12px;background-clip:content-box!important;border-radius:17px;border:0;box-shadow:none;transition:transform .18s cubic-bezier(.3,1.6,.5,1);cursor:pointer;pointer-events:none}
   /* the keyboard route is not a secret: a focused swatch is ringed, and it is reachable by Tab because a button is a button */
-  #pal button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  #pal button:focus-visible{outline:3px solid #fff !important;outline-offset:-4px !important}
   /* ONE FAINT LINE ON THE UNSELECTED, AND THE SELECTION OUTSIDE THE BOX. Fifteen chips carrying a dark-and-cream double outline
    read as a stack of buttons rather than as colour, and a selection ring drawn inside the box is quiet at a glance. On a palette
    the selection has to be the loudest thing in the strip: the chosen swatch now wears its white ring OUTSIDE its box, with a
