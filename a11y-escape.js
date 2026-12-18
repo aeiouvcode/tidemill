@@ -64,19 +64,22 @@
     // it leaves focus there. A pill carries the button's own label while it holds focus: fixed, so
     // it cannot shift the canvas, at the bottom edge, at a real type size, with a ring. A pointer
     // user never focuses the button, so they never see it.
-    var css = document.createElement('style');
-    css.textContent =
-      '#kb-pill{position:fixed;left:12px;bottom:12px;z-index:2147483647;display:none;' +
-      'max-width:calc(100% - 24px);padding:8px 12px;font:14px/1.2 system-ui,sans-serif;' +
-      'color:#efefef;background:#07080d;border:2px solid #f4efe4;border-radius:6px;' +
-      'box-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:none;text-align:left}';
-    document.head.appendChild(css);
+    // The pill's styling lives in the page's own stylesheet as .kb-pill, with .kb-pill.kb-on
+    // for the visible state, and this script only sets a class. Building a <style> element here
+    // was refused by a strict style-src, and pinning the block this script builds would put a
+    // hash in the policy that cannot be checked against any file it ships with. A class is
+    // checkable in both files, and the pill is still created at the same point, so it exists
+    // whenever the button does.
     var pill = document.createElement('div');
     pill.id = 'kb-pill';
+    pill.className = 'kb-pill';
     pill.setAttribute('aria-hidden', 'true');
     document.body.appendChild(pill);
-    b.addEventListener('focus', function () { pill.textContent = b.textContent; pill.style.display = 'block'; });
-    b.addEventListener('blur', function () { pill.style.display = 'none'; });
+    b.addEventListener('focus', function () {
+      pill.textContent = b.textContent;
+      pill.classList.add('kb-on');
+    });
+    b.addEventListener('blur', function () { pill.classList.remove('kb-on'); });
 
     // Marks the document on the first real key press so the focus ring in the style block can be
     // scoped to html.kb: the engine focuses the canvas at boot and Chrome counts that as
